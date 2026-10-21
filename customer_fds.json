@@ -1,0 +1,37 @@
+[
+  {
+    "lhs": [],
+    "rhs": "c_middle",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_state",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_credit_lim",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_balance",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_ytd_payment",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_payment_cnt",
+    "avg_group_size": 6000
+  },
+  {
+    "lhs": [],
+    "rhs": "c_delivery_cnt",
+    "avg_group_size": 6000
+  }
+]

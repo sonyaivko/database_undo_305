@@ -1,0 +1,9 @@
+rank,target_column,source_columns,bytes_saved,bytes_still_needed,coverage,likely_real
+1,c_credit_lim,(constant),7000,0,1.0,True
+2,c_balance,(constant),5000,0,1.0,True
+3,c_ytd_payment,(constant),4000,0,1.0,True
+4,c_state,(constant),4000,0,1.0,True
+5,c_middle,(constant),4000,0,1.0,True
+6,c_credit,c_middle,2012,1988,0.503,False
+7,c_delivery_cnt,(constant),1000,0,1.0,True
+8,c_payment_cnt,(constant),1000,0,1.0,True

@@ -1,0 +1,12 @@
+psycopg2-binary>=2.9
+networkx>=3.0
+
+[dev]
+pytest>=7.0
+
+[discovery]
+desbordante>=2.2
+
+[plots]
+pandas>=2.0
+matplotlib>=3.7

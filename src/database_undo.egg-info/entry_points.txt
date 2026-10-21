@@ -1,0 +1,3 @@
+[console_scripts]
+dbundo-discover-fds = database_undo.discover_fds:main
+dbundo-load-tpcc = database_undo.tpcc_gen:main
