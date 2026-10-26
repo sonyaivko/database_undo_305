@@ -5,17 +5,20 @@ Storage-efficient undo mechanism for SQL INSERT and DELETE batches.
 To reverse a bulk update to a database, naively, we can keep a copy of the database. This uses a lot of storage. We can utilize patterns and dependencies within the data instead to store a compressed version of the database. 
 This is a research prototype that focuses on such compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. INSERTs are logged as a few bounding-box predicates instead of a key list, and DELETEs are logged via recursively found functional dependencies between attributes. It is built for experiments. 
 
-See the research poster done under the URV program ( https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a ) : 
-[URV_POSTER.pdf](https://github.com/user-attachments/files/33987904/URV_POSTER.pdf)
+See the research poster done under the [URV program](https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a) : 
+![URV_POSTER copy](https://github.com/user-attachments/assets/4f73adbd-58c9-41dc-9fa1-485786ff9061)
 
 
 ## Table of Contents
  
-1. [Install](#install)
-2. [Usage](#usage)
-3. [API](#api)
-4. [Maintainers](#maintainers)
-5. [Credits](#credits)
+- [Install](#install)
+- [Usage](#usage)
+ - [CLI](#CLI)
+ - [Environment](#Environment)
+ - [Files](#Files)
+- [API](#api)
+- [Maintainers](#maintainers)
+- [Credits](#credits)
 
 ## Install
  
@@ -74,7 +77,7 @@ CUSTOMER 6000
 ```
  
 #### 2. Undo a batch of INSERTs
- 
+
 ```console
 $ python3 tests/test_correctness.py
 TEST 1: insert with no pre-existing rows -> should be one pure box
@@ -92,7 +95,8 @@ PASS: exact rollback, no collateral damage to district 6
  
 #### 3. Run the comparison of leaf sizes
 
-A box costs the same whatever the batch size. So, there must be a size where bounding boxes are not worth doing. We can run an experiment to find the storage compression for leaves (boxes) of different sizes. 
+A box costs the same whatever the batch size. So, there must be a size where bounding boxes are not worth doing. 
+We can run an experiment to find the storage compression for leaves (boxes) of different sizes. 
  
 ```console
 $ python3 experiments/leaf_size_sweep.py
@@ -104,10 +108,11 @@ size= 100  boxes=1 exc=0  box_bytes=354  naive_bytes=1400  ratio=0.253x
 ```
  
 `box_bytes` is flat at 351–354 while `naive_bytes` grows ~13 bytes per
-row. The curves cross between 25 and 30 rows, so below is not worth it. 
+row. The curves cross between 25 and 30 rows, so below this row count, boxes are not worth it. 
  
 #### 4. Reproduce the insert experiment
- 
+
+
 ```console
 $ python3 experiments/sweep_insert.py
 Populating dense old data (1..123000)...
@@ -122,7 +127,7 @@ Wrote 40 rows to <repo>/results/insert_sweep_results.csv
 WARNING: 5 trial(s) did not produce the expected 2-box, 0-exception split
 ```
  
-At 2000 rows the log is 50x smaller.
+At 2000 rows the log is 50x smaller than naive storage!
  
 The `WARNING` is expected. 
  
@@ -133,7 +138,7 @@ saved <repo>/results/insert_sweep_plot.png
  
 #### 5. Undo a batch of DELETEs
  
-Mines dependencies from the deleted rows. Start by asking what is compressible:
+Mines functional dependencies from the deleted rows. Start by asking what is compressible:
  
 ```console
 $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
@@ -144,7 +149,9 @@ $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
  ...
 Wrote <repo>/results/rule_bytes_saved_customer.csv
 ```
- 
+
+Then run the local functional discovery algorithm on a dataset (such as customer): 
+
 ```console
 $ python3 experiments/sweep_local_fd_delete.py customer c_w_id c_d_id c_id
 batch=    5 trial=0  storage ratio=0.392x  discovery=1.4ms log=0.04ms undo=4.64ms  plain_delete=4.00ms  ruled=7 (likely_real=7) predictors=11
@@ -278,16 +285,19 @@ predictor set per target column.
   
 `likely_real` is a label, not a filter: a rule marked `False` is still
 returned and used. It flags rules that barely beat guessing the most common
-value.
+value (such as for near-constant columns).
  
 ### `log_batch_deletion(batch_rows, pk_cols, rules)`
- 
+
+Saves a log for the deleted batch. Call after the insert, before the undo.
+
 - Returns: `(deleted_log, fd_patch)`, keyed by primary-key tuple.
   `deleted_log[pk]` holds uncovered columns; `fd_patch[pk]` holds only cells
-  a rule gets wrong. 
+  a rule gets wrong.
+  
 ### `undo_batch_deletion(conn, table, pk_cols, deleted_log, fd_patch, rules, topo_order)`
  
-Reconstructs and re-inserts every logged row, then commits.
+"Undos" batch deletions, or reconstructs and re-inserts every logged row, then commits.
  
 - `topo_order`: from `topological_order(rules)`
 - Returns: `int` rows inserted.
@@ -308,17 +318,18 @@ n = undo_batch_deletion(conn, "customer", pk_cols, deleted_log, fd_patch,
  
 ### Optional: Desbordante global-FD path
  
-The two functions below belong to the earlier whole-table approach described
+The two functions below belong to the earlier approach described
 in [Usage step 6](#6-optional-the-global-fd-path-for-comparison). They work
 and are exported, but they are not the recommended path.
  
 #### `log_deletion(conn, table, row, pk_cols, rules, batch_pks=None)`
  
-The global path's logger.
- 
+Logs the deleted batch. Desbordante HyFD (approximate functional dependency mining) 
+has been run on the batch before this. 
+
 - `row` (dict): the full row before the delete.
 - `rules`: `{column: (lhs_cols, avg_group_size)}` from
-  `build_dependency_graph`.
+  `build_dependency_graph`. Column rules were discovered by Desbordante HyFD. 
 - `batch_pks` (list of dict, optional): every primary key in the batch.
 - Returns: `(predictors, fd_patch)`.
  
@@ -346,6 +357,5 @@ Furthermore, this was built on and informed by:
   `schema/tpcc_postgres.sql` and `database_undo.tpcc_gen`. 
 - [NC State Board of Elections voter registration data](https://www.ncsbe.gov/results-data/voter-registration-data)
   is the schema in `schema/voter_schema.sql`.
-
-  - Claude (Anthropic) was used to help restructure `src/` into an installable package. 
+- Claude (Anthropic) was used to help restructure `src/` into an installable package. 
 
