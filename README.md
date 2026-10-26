@@ -1,9 +1,13 @@
 # database_undo_305
 
-Storage-efficient undo for SQL INSERT and DELETE batches.
-To reverse a bulk update to a database, naively, we can keep a copy. This uses a lot of storage. 
+Storage-efficient undo mechanism for SQL INSERT and DELETE batches.
 
-This is a research prototype that focuses on storage compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. Inserts are logged as a few bounding-box predicates instead of a key list, and deletes are logged via functional dependencies. It is built for experiments. 
+To reverse a bulk update to a database, naively, we can keep a copy of the database. This uses a lot of storage. We can utilize patterns and dependencies within the data instead to store a compressed version of the database. 
+This is a research prototype that focuses on such compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. INSERTs are logged as a few bounding-box predicates instead of a key list, and DELETEs are logged via recursively found functional dependencies between attributes. It is built for experiments. 
+
+See the research poster done under the URV program ( https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a ) : 
+[URV_POSTER.pdf](https://github.com/user-attachments/files/33987904/URV_POSTER.pdf)
+
 
 ## Table of Contents
  
