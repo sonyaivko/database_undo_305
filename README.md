@@ -2,8 +2,12 @@
 
 Storage-efficient undo mechanism for SQL INSERT and DELETE batches.
 
-To reverse a bulk update to a database, naively, we can keep a copy of the database. This uses a lot of storage. We can utilize patterns and dependencies within the data instead to store a compressed version of the database. 
-This is a research prototype that focuses on such compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. INSERTs are logged as a few bounding-box predicates instead of a key list, and DELETEs are logged via recursively found functional dependencies between attributes. It is built for experiments. 
+To reverse a bulk update to a database, naively, we can keep a copy of the database. This uses a lot of storage. 
+We can utilize patterns and dependencies within the data instead to store a compressed version of the database. 
+
+This is a research prototype that focuses on such compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. 
+INSERTs are logged as a few bounding-box predicates instead of a key list, and DELETEs are logged via recursively found 
+functional dependencies between attributes. It is built for experiments. 
 
 See the research poster done under the [URV program](https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a) : 
 ![URV_POSTER copy](https://github.com/user-attachments/assets/4f73adbd-58c9-41dc-9fa1-485786ff9061)
@@ -13,9 +17,9 @@ See the research poster done under the [URV program](https://cicscareers.notion.
  
 - [Install](#install)
 - [Usage](#usage)
- - [CLI](#CLI)
- - [Environment](#Environment)
- - [Files](#Files)
+  - [CLI](#cli)
+  - [Environment](#environment)
+  - [Files](#files)
 - [API](#api)
 - [Maintainers](#maintainers)
 - [Credits](#credits)
@@ -23,7 +27,6 @@ See the research poster done under the [URV program](https://cicscareers.notion.
 ## Install
  
 This project uses Python 3.10+ and PostgreSQL 16+. Docker is the easiest way to
-get the database.
 
 The clone command: 
 
@@ -166,7 +169,7 @@ Wrote 24 rows to <repo>/results/local_fd_sweep_results_customer.csv
  
 This was an earlier approach, kept so the difference can be measured. It mines
 dependencies from a whole table once using [Desbordante][desbordante], then
-acceses them with a query.
+accesses them with a query.
  
 This is not the design any more. It puts dependency discovery inside 
 an external solver (Desbordante) we treat as a black box, and the measurements below
