@@ -26,7 +26,8 @@ See the research poster done under the [URV program](https://cicscareers.notion.
 
 ## Install
  
-This project uses Python 3.10+ and PostgreSQL 16+. Docker is the easiest way to
+This project uses Python 3.10+ and PostgreSQL 16+. Docker is the easiest way to 
+get the database. This was previously tested on an HPC cluster managed by a university.
 
 The clone command: 
 
@@ -52,7 +53,7 @@ PASS: split_fn extension point verified
 ## Usage
  
 Two mechanisms are in use: bounding boxes for undoing INSERTs (steps
-2-4) and per-batch predict-and-patch for undoing DELETEs (step 5). Step
+2-4) and predict-and-patch for undoing DELETEs (step 5). Step
 6 is an optional comparison using a black-box algorithm.
 
  
@@ -153,7 +154,9 @@ $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
 Wrote <repo>/results/rule_bytes_saved_customer.csv
 ```
 
-Then run the local functional discovery algorithm on a dataset (such as customer): 
+### 6. Reproduce the delete experiment. 
+
+Run the local functional discovery algorithm on a dataset (such as customer): 
 
 ```console
 $ python3 experiments/sweep_local_fd_delete.py customer c_w_id c_d_id c_id
@@ -165,11 +168,12 @@ batch= 1000 trial=0  storage ratio=0.356x  discovery=173.5ms log=5.20ms undo=559
 Wrote 24 rows to <repo>/results/local_fd_sweep_results_customer.csv
 ```
  
-#### 6. Optional: global-FD path
+#### 7. Optional: global-FD path
  
 This was an earlier approach, kept so the difference can be measured. It mines
 dependencies from a whole table once using [Desbordante][desbordante], then
-accesses them with a query.
+accesses them with a query. 
+Contrast this to our per-batch approach, where we only consider the immediately deleted rows. 
  
 This is not the design any more. It puts dependency discovery inside 
 an external solver (Desbordante) we treat as a black box, and the measurements below
@@ -191,8 +195,7 @@ $ dbundo-discover-fds customer.csv c_w_id c_d_id c_id
 Wrote customer_fds.json
 ```
  
-169 of 176 dependency candidates are discarded. All seven surviving candidates 
-have an empty left-hand side over one group of 6000 rows, i.e. they are constants.
+You should see seven FDs after filtering for the Customer schema. 
  
 ```console
 $ python3 tests/test_fd_patch.py customer_fds.json customer c_w_id c_d_id c_id --limit 5
@@ -204,7 +207,8 @@ Topo order: ['c_middle', 'c_state', 'c_credit_lim', 'c_balance', 'c_ytd_payment'
 PASS: all reconstructed rows exactly match originals
 ```
 
- 
+Reproduce the delete experiment. Compare the storage ratio, log time, and undo time to our secondary approach in step 6. 
+
 ```console
 $ python3 experiments/sweep_delete.py customer_fds.json customer c_w_id c_d_id c_id
 batch=    5 trial=0  storage ratio=0.658x  log_time ratio=8871.88x  undo_time ratio=9.58x
@@ -255,7 +259,7 @@ Call after the insert, before the undo. Reads only.
   `exception_ids` is a list of primary-key tuples.
   
 Every box is exact. Below roughly 27 rows it returns no boxes and puts every row
-in `exception_ids` (see Step 3). 
+in `exception_ids` (see Step 3 of Usage). 
  
 ### `undo_insertion(conn, table, boxes, exception_ids, pk_cols)`
  
@@ -282,7 +286,7 @@ predictor set per target column.
   `baseline_margin_for_confidence=0.1`, `constant_threshold=0.98`,
   `max_predictors=4`.
 - Returns: `{target: rule}`, where a rule holds `source` (predictor columns,
-  `[]` for a constant), `mapping` (predictor tuple → value), `coverage`,
+  `[]` for a constant), `mapping` (predictor tuple -> value), `coverage`,
   `baseline`, `likely_real`, `rows_free`, `rows_patched`, `bytes_saved`,
   `bytes_still_needed`. `{}` for an empty batch.
   
@@ -300,7 +304,7 @@ Saves a log for the deleted batch. Call after the insert, before the undo.
   
 ### `undo_batch_deletion(conn, table, pk_cols, deleted_log, fd_patch, rules, topo_order)`
  
-"Undos" batch deletions, or reconstructs and re-inserts every logged row, then commits.
+Reconstructs and re-inserts every logged row, then commits.
  
 - `topo_order`: from `topological_order(rules)`
 - Returns: `int` rows inserted.
