@@ -18,6 +18,7 @@ See the research poster done under the [URV program](https://cicscareers.notion.
 - [Install](#install)
 - [Usage](#usage)
   - [CLI](#cli)
+  - [Troubleshooting](#troubleshooting)
   - [Environment](#environment)
   - [Files](#files)
 - [API](#api)
@@ -53,8 +54,8 @@ PASS: split_fn extension point verified
 ## Usage
  
 Two mechanisms are in use: bounding boxes for undoing INSERTs (steps
-2-4) and predict-and-patch for undoing DELETEs (step 5). Step
-6 is an optional comparison using a black-box algorithm.
+2-4) and predict-and-patch for undoing DELETEs (step 5-6). Step
+7 is an optional comparison using a black-box algorithm.
 
  
 ### CLI
@@ -82,6 +83,8 @@ CUSTOMER 6000
  
 #### 2. Undo a batch of INSERTs
 
+Tests that we can undo the very first INSERT batch on a database and an INSERT on a database with existing rows. 
+
 ```console
 $ python3 tests/test_correctness.py
 TEST 1: insert with no pre-existing rows -> should be one pure box
@@ -96,6 +99,9 @@ batch size=40  boxes=1  exceptions=0
 district 6 (control, must be untouched): before=300, after=300
 PASS: exact rollback, no collateral damage to district 6
 ```
+
+Notice that `deleted: 40` is the batch size for the first test. 
+Also notice that the second test left the same number of pre-existing rows after the undo- meaning that we did not delete additional rows outside the batch INSERT.  
  
 #### 3. Run the comparison of leaf sizes
 
@@ -116,6 +122,7 @@ row. The curves cross between 25 and 30 rows, so below this row count, boxes are
  
 #### 4. Reproduce the insert experiment
 
+This sweep creates bounding boxes of increasing batch sizes, logs them, INSERTs, and undos via DELETEs.  
 
 ```console
 $ python3 experiments/sweep_insert.py
@@ -140,10 +147,11 @@ $ python3 experiments/plot_insert.py
 saved <repo>/results/insert_sweep_plot.png
 ```
  
-#### 5. Undo a batch of DELETEs
- 
-Mines functional dependencies from the deleted rows. Start by asking what is compressible:
- 
+#### 5. Find compressible columns
+
+Ask which columns a rule could predict and how much storage that would save. This runs the dependency search over 1000 rows
+of Customer and ranks the result by bytes saved. 
+  
 ```console
 $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
  1. c_credit_lim         <- (constant)                saved=  7000 bytes  coverage=1.000  likely_real=True
@@ -154,10 +162,9 @@ $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
 Wrote <repo>/results/rule_bytes_saved_customer.csv
 ```
 
-### 6. Reproduce the delete experiment. 
+#### 6. Reproduce the delete experiment. 
 
-Run the local functional discovery algorithm on a dataset (such as customer): 
-
+This sweep mines dependencies of increasing batch sizes, logs them, DELETEs, and undos via INSERTs. This is timed against plain DELETE + re-INSERT commands. 
 ```console
 $ python3 experiments/sweep_local_fd_delete.py customer c_w_id c_d_id c_id
 batch=    5 trial=0  storage ratio=0.392x  discovery=1.4ms log=0.04ms undo=4.64ms  plain_delete=4.00ms  ruled=7 (likely_real=7) predictors=11
@@ -216,7 +223,35 @@ batch=   50 trial=0  storage ratio=0.656x  log_time ratio=95563.59x  undo_time r
 batch=  100 trial=0  storage ratio=0.657x  log_time ratio=151988.78x  undo_time ratio=10.96x
 ```
  
+### Troubleshooting
  
+#### Port 5432 is already in use
+ 
+If you have had Postgres installed, Step 1 could end like this:
+ 
+```console
+$ docker run --name undo-postgres \
+    -e POSTGRES_USER=undo_user -e POSTGRES_PASSWORD=undo_pass \
+    -e POSTGRES_DB=undo_test -p 5432:5432 -d postgres:16
+08bfff588bdf6e44ea3bbcfd593fed27e1638e172a744c63b539b4071f2c129e
+docker: Error response from daemon: ports are not available: exposing port
+TCP 0.0.0.0:5432 -> 127.0.0.1:0: listen tcp 0.0.0.0:5432: bind: address
+already in use
+```
+ 
+Port 5432 is in use, so use a different port. Remove the docker container, which owns the `undo-postgres` name but is empty. The package reads its port
+from the environment:
+ 
+```console
+$ docker rm -f undo-postgres
+$ docker run --name undo-postgres \
+    -e POSTGRES_USER=undo_user -e POSTGRES_PASSWORD=undo_pass \
+    -e POSTGRES_DB=undo_test -p 5433:5432 -d postgres:16
+$ export UNDO_DB_PORT=5433
+```
+ 
+The `export` has to be set in every terminal you use. 
+
 ### Environment
  
 Connection settings come from the environment with these defaults.
@@ -243,7 +278,7 @@ Sweeps write CSVs and plots write PNGs to `results/`.
  
 ## API
  
-We have five active API, and 35 supporting exports not listed below. 
+We have seven active API and 33 supporting exports not listed below. 
  
 ### `log_insertion(conn, table, batch_rows, pk_cols, split_fn=max_gap_split)`
  
@@ -326,7 +361,7 @@ n = undo_batch_deletion(conn, "customer", pk_cols, deleted_log, fd_patch,
 ### Optional: Desbordante global-FD path
  
 The two functions below belong to the earlier approach described
-in [Usage step 6](#6-optional-the-global-fd-path-for-comparison). They work
+in [Usage step 7](#7-optional-global-fd-path). They work
 and are exported, but they are not the recommended path.
  
 #### `log_deletion(conn, table, row, pk_cols, rules, batch_pks=None)`
