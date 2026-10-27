@@ -141,7 +141,7 @@ WARNING: 5 trial(s) did not produce the expected 2-box, 0-exception split
  
 At 2000 rows the log is 50x smaller than naive storage!
  
-The `WARNING` is expected. 
+The `WARNING` is expected because batches with less rows than the numDims threshold are too small to form boxes. 
  
 ```console
 $ python3 experiments/plot_insert.py
@@ -284,7 +284,7 @@ We have seven active API and 33 supporting exports not listed below.
 ### `log_insertion(conn, table, batch_rows, pk_cols, split_fn=max_gap_split)`
  
 Summarises an inserted batch as bounding boxes plus keys for exceptions.
-Call after the insert, before the undo. Reads only.
+Call after the insert, before the undo.
  
 - `table` (str), `batch_rows` (list of dict, keyed by column name),
   `pk_cols` (list of str).
@@ -294,7 +294,7 @@ Call after the insert, before the undo. Reads only.
   `{"eq": {col: value}, "range": {col: (lo, hi)}, "set": {col: {values}}}`;
   `exception_ids` is a list of primary-key tuples.
   
-Every box is exact. Below roughly 27 rows it returns no boxes and puts every row
+Every box is exact. Below roughly 27 rows boxes stop saving storage and put every row
 in `exception_ids` (see Step 3 of Usage). 
  
 ### `undo_insertion(conn, table, boxes, exception_ids, pk_cols)`
@@ -332,7 +332,7 @@ value (such as for near-constant columns).
  
 ### `log_batch_deletion(batch_rows, pk_cols, rules)`
 
-Saves a log for the deleted batch. Call after the insert, before the undo.
+Saves a log for the deleted batch. Call after the delete, before the undo.
 
 - Returns: `(deleted_log, fd_patch)`, keyed by primary-key tuple.
   `deleted_log[pk]` holds uncovered columns; `fd_patch[pk]` holds only cells
