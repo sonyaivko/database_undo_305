@@ -10,7 +10,8 @@ INSERTs are logged as a few bounding-box predicates instead of a key list, and D
 functional dependencies between attributes. It is built for experiments. 
 
 See the research poster done under the [URV program](https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a) : 
-![URV_POSTER copy](https://github.com/user-attachments/assets/4f73adbd-58c9-41dc-9fa1-485786ff9061)
+[URV_POSTER.pdf](https://github.com/user-attachments/files/33992831/URV_POSTER.pdf)
+
 
 
 ## Table of Contents
