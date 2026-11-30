@@ -2,14 +2,14 @@
 
 Storage-efficient undo mechanism for SQL INSERT and DELETE batches.
 
-To reverse a bulk update to a database, naively, we can keep a copy of the database. This uses a lot of storage. 
-We can utilize patterns and dependencies within the data instead to store a compressed version of the database. 
+The naive way to reverse a bulk update to a database is to keep a copy of the database, which uses a lot of storage.
+Instead, we can use patterns and dependencies within the data to store a compressed version of the database. 
 
 This is a research prototype that focuses on such compression for undoing bulk INSERTs, DELETEs, and eventually UPDATEs. 
 INSERTs are logged as a few bounding-box predicates instead of a key list, and DELETEs are logged via recursively found 
 functional dependencies between attributes. It is built for experiments. 
 
-See the research poster done under the [URV program](https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a) : 
+See the research poster made under the [URV program](https://cicscareers.notion.site/Undergraduate-Research-Volunteers-URV-3fb9eac30f814371836049e9e1c6ea0a): 
 [URV_POSTER.pdf](https://github.com/user-attachments/files/33992831/URV_POSTER.pdf)
 
 
@@ -29,18 +29,18 @@ See the research poster done under the [URV program](https://cicscareers.notion.
 ## Install
  
 This project uses Python 3.10+ and PostgreSQL 16+. Docker is the easiest way to 
-get the database. This was previously tested on an HPC cluster managed by a university.
+get the database. It has also been tested on a university-managed HPC cluster.
 
-The clone command: 
+Clone the repository and install the package in a virtual environment: 
 
 ```console
-$ git clone https://github.com/sonyaivko/database_undo
-$ cd database_undo
+$ git clone https://github.com/sonyaivko/database_undo_305
+$ cd database_undo_305
 $ python3 -m venv .venv && source .venv/bin/activate
 $ pip install -e '.[plots]'
 ```
  
-To confirm installation run this sanity check:
+To confirm installation, run this sanity check:
  
 ```console
 $ python3 tests/test_split_fn.py
@@ -54,16 +54,16 @@ PASS: split_fn extension point verified
 
 ## Usage
  
-Two mechanisms are in use: bounding boxes for undoing INSERTs (steps
-2-4) and predict-and-patch for undoing DELETEs (step 5-6). Step
-7 is an optional comparison using a black-box algorithm.
+The project uses two mechanisms: bounding boxes for undoing INSERTs (steps
+2-4) and predict-and-patch for undoing DELETEs (steps 5-6). Step
+7 is an optional comparison with an earlier approach that uses a black-box algorithm.
 
  
 ### CLI
  
 #### 1. Start a database
 
-If you already have a server, skip this and use the variables
+If you already have a server, skip this step and set the variables
 in [Environment](#environment).
  
 ```console
@@ -84,7 +84,7 @@ CUSTOMER 6000
  
 #### 2. Undo a batch of INSERTs
 
-Tests that we can undo the very first INSERT batch on a database and an INSERT on a database with existing rows. 
+This test checks that we can undo both the very first INSERT batch on a database and an INSERT into a database with existing rows. 
 
 ```console
 $ python3 tests/test_correctness.py
@@ -101,13 +101,13 @@ district 6 (control, must be untouched): before=300, after=300
 PASS: exact rollback, no collateral damage to district 6
 ```
 
-Notice that `deleted: 40` is the batch size for the first test. 
-Also notice that the second test left the same number of pre-existing rows after the undo- meaning that we did not delete additional rows outside the batch INSERT.  
+In the first test, `deleted: 40` matches the batch size.
+In the second test, the pre-existing rows are still there after the undo, meaning that we did not delete additional rows outside the batch INSERT.  
  
 #### 3. Run the comparison of leaf sizes
 
-A box costs the same whatever the batch size. So, there must be a size where bounding boxes are not worth doing. 
-We can run an experiment to find the storage compression for leaves (boxes) of different sizes. 
+A box costs the same whatever the batch size, so there must be a size below which  bounding boxes are not worth it. 
+This experiment finds the storage compression for leaves (boxes) of different sizes. 
  
 ```console
 $ python3 experiments/leaf_size_sweep.py
@@ -119,11 +119,11 @@ size= 100  boxes=1 exc=0  box_bytes=354  naive_bytes=1400  ratio=0.253x
 ```
  
 `box_bytes` is flat at 351–354 while `naive_bytes` grows ~13 bytes per
-row. The curves cross between 25 and 30 rows, so below this row count, boxes are not worth it. 
+row. The curves cross at roughly 27 rows, so below this row count, boxes are not worth it. 
  
 #### 4. Reproduce the insert experiment
 
-This sweep creates bounding boxes of increasing batch sizes, logs them, INSERTs, and undos via DELETEs.  
+This sweep creates bounding boxes of increasing batch sizes, logs them, runs the INSERTs, and undoes them with DELETEs.  
 
 ```console
 $ python3 experiments/sweep_insert.py
@@ -139,19 +139,25 @@ Wrote 40 rows to <repo>/results/insert_sweep_results.csv
 WARNING: 5 trial(s) did not produce the expected 2-box, 0-exception split
 ```
  
-At 2000 rows the log is 50x smaller than naive storage!
+At 2000 rows the log is 50x smaller than naive storage (about 726 bytes vs. 36,000 bytes).
  
-The `WARNING` is expected because batches with less rows than the numDims threshold are too small to form boxes. 
+The `WARNING` is expected because batches with fewer rows than the numDims threshold are too small to form boxes. 
  
+To plot the results: 
+
 ```console
 $ python3 experiments/plot_insert.py
 saved <repo>/results/insert_sweep_plot.png
 ```
- 
+
+
+![Four panel plot of the insert sweep: storage, runtime, an example box split, and leaf size vs. storage ratio](docs/insert_sweep_plot.png)
+
+*Your plot should look like this. Top left: box storage stays constant while naive storage grows linearly. Top right: box undo is faster than naive undo once batch sizes pass about 50 rows. Bottom left: the two boxes found for one batch. Bottom right: the Step 3 leaf-size sweep.*
+
 #### 5. Find compressible columns
 
-Ask which columns a rule could predict and how much storage that would save. This runs the dependency search over 1000 rows
-of Customer and ranks the result by bytes saved. 
+This step asks which columns a rule could predict and how much storage that would save. It runs the dependency search over 1,000 Customer rows and ranks the rules by bytes saved. 
   
 ```console
 $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
@@ -163,9 +169,10 @@ $ python3 experiments/inspect_rules.py customer 1000 c_w_id c_d_id c_id
 Wrote <repo>/results/rule_bytes_saved_customer.csv
 ```
 
-#### 6. Reproduce the delete experiment. 
+#### 6. Reproduce the delete experiment
 
-This sweep mines dependencies of increasing batch sizes, logs them, DELETEs, and undos via INSERTs. This is timed against plain DELETE + re-INSERT commands. 
+This sweep mines dependencies of increasing batch sizes, logs them, runs the DELETEs, and undoes them with INSERTs. This is timed against a plain DELETE and a naive re-INSERT. 
+
 ```console
 $ python3 experiments/sweep_local_fd_delete.py customer c_w_id c_d_id c_id
 batch=    5 trial=0  storage ratio=0.392x  discovery=1.4ms log=0.04ms undo=4.64ms  plain_delete=4.00ms  ruled=7 (likely_real=7) predictors=11
@@ -175,15 +182,20 @@ batch= 1000 trial=0  storage ratio=0.356x  discovery=173.5ms log=5.20ms undo=559
  
 Wrote 24 rows to <repo>/results/local_fd_sweep_results_customer.csv
 ```
- 
+
+![Four panel plot of the delete sweep: storage, runtime, compression trend, and bytes saved per rule](docs/local_fd_sweep_plot_customer.png)
+
+*Example output from this sweep. Top left: the FD patch log grows slower than naive storage. Top right: log time levels off for large batches. Bottom left: the storage ratio levels at about 0.36x. Bottom right: the Step 5 rules ranked by bytes saved.*
+
+
 #### 7. Optional: global-FD path
  
 This was an earlier approach, kept so the difference can be measured. It mines
 dependencies from a whole table once using [Desbordante][desbordante], then
 accesses them with a query. 
-Contrast this to our per-batch approach, where we only consider the immediately deleted rows. 
+Contrast this with our per-batch approach, where we only consider the immediately deleted rows. 
  
-This is not the design any more. It puts dependency discovery inside 
+This is no longer the main design. It puts dependency discovery inside 
 an external solver (Desbordante) we treat as a black box, and the measurements below
 show it increasing runtime by orders of magnitude. 
  
@@ -204,6 +216,7 @@ Wrote customer_fds.json
 ```
  
 You should see seven FDs after filtering for the Customer schema. 
+Next, check that rows rebuilt from the FDs match the originals: 
  
 ```console
 $ python3 tests/test_fd_patch.py customer_fds.json customer c_w_id c_d_id c_id --limit 5
@@ -215,7 +228,7 @@ Topo order: ['c_middle', 'c_state', 'c_credit_lim', 'c_balance', 'c_ytd_payment'
 PASS: all reconstructed rows exactly match originals
 ```
 
-Reproduce the delete experiment. Compare the storage ratio, log time, and undo time to our secondary approach in step 6. 
+Finally, reproduce the delete experiment and compare its storage ratio, log time, and undo time with the per-batch approach in Step 6. 
 
 ```console
 $ python3 experiments/sweep_delete.py customer_fds.json customer c_w_id c_d_id c_id
@@ -228,7 +241,7 @@ batch=  100 trial=0  storage ratio=0.657x  log_time ratio=151988.78x  undo_time 
  
 #### Port 5432 is already in use
  
-If you have had Postgres installed, Step 1 could end like this:
+If Postgres is already running on your machine, Step 1 could end like this:
  
 ```console
 $ docker run --name undo-postgres \
@@ -240,7 +253,7 @@ TCP 0.0.0.0:5432 -> 127.0.0.1:0: listen tcp 0.0.0.0:5432: bind: address
 already in use
 ```
  
-Port 5432 is in use, so use a different port. Remove the docker container, which owns the `undo-postgres` name but is empty. The package reads its port
+To fix this, use a different port. First remove the docker container, which owns the `undo-postgres` name but is empty. The package reads its port
 from the environment:
  
 ```console
@@ -251,11 +264,11 @@ $ docker run --name undo-postgres \
 $ export UNDO_DB_PORT=5433
 ```
  
-The `export` has to be set in every terminal you use. 
+Run the `export` again in every new terminal you use.
 
 ### Environment
  
-Connection settings come from the environment with these defaults.
+Connection settings come from the environment with these defaults:
  
 | variable | default |
 |---|---|
@@ -279,12 +292,12 @@ Sweeps write CSVs and plots write PNGs to `results/`.
  
 ## API
  
-We have seven active API and 33 supporting exports not listed below. 
+This section documents the seven main functions. The package's 33 supporting exports are not listed here. 
  
 ### `log_insertion(conn, table, batch_rows, pk_cols, split_fn=max_gap_split)`
  
-Summarises an inserted batch as bounding boxes plus keys for exceptions.
-Call after the insert, before the undo.
+Summarizes an inserted batch as bounding boxes plus keys for exceptions.
+Call it after the insert, before the undo.
  
 - `table` (str), `batch_rows` (list of dict, keyed by column name),
   `pk_cols` (list of str).
@@ -302,6 +315,7 @@ in `exception_ids` (see Step 3 of Usage).
 One `DELETE ... WHERE <box>` per box, plus one for the exception keys, then commits. 
  
 - Returns: `int` rows deleted.
+
 ```python
 from database_undo import log_insertion, undo_insertion
  
@@ -354,7 +368,7 @@ from database_undo import (
  
 rules = discover_rules(victims, pk_cols)
 deleted_log, fd_patch = log_batch_deletion(victims, pk_cols, rules)
-#the DELETE happens here 
+# the DELETE happens here 
 n = undo_batch_deletion(conn, "customer", pk_cols, deleted_log, fd_patch,
                         rules, topological_order(rules))
 ```
@@ -367,8 +381,7 @@ and are exported, but they are not the recommended path.
  
 #### `log_deletion(conn, table, row, pk_cols, rules, batch_pks=None)`
  
-Logs the deleted batch. Desbordante HyFD (approximate functional dependency mining) 
-has been run on the batch before this. 
+Logs one deleted row, using rules mined from the whole table by Desbordante HyFD (approximate functional dependency mining). Run the discovery step before calling this. 
 
 - `row` (dict): the full row before the delete.
 - `rules`: `{column: (lhs_cols, avg_group_size)}` from
@@ -378,7 +391,7 @@ has been run on the batch before this.
  
 #### `undo_deletion(conn, table, pk_vals, predictors, fd_patch, rules, topo_order)`
  
-Reconstructs one row and inserts it if absent and commits.
+Reconstructs one row and inserts it if it is absent, then commits.
  
 - Returns: `(reconstructed, existed_already)`.
 - Raises: `ValueError` if no row shares a column's predictor
@@ -391,9 +404,9 @@ volunteer, UMass Amherst CICS.
 
 ## Credits 
 
-The prototype, the experiments and this README are my own work. The project is supervised by Riddho R. Haque (UMass Amherst), who proposed the problem and directed the approach. 
+The prototype, the experiments, and this README are my own work. The project is supervised by Riddho R. Haque (UMass Amherst), who proposed the problem and directed the approach. 
 
-Furthermore, this was built on and informed by: 
+This project was built on and informed by: 
 - [Desbordante](https://github.com/Desbordante/desbordante-core) for HyFD
   functional-dependency mining.
 - [TPC-C](https://www.tpc.org/tpcc/) for the schema and row shape specification in
